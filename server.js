@@ -14,6 +14,14 @@ function checkToken(req) {
   return token === TOKEN;
 }
 
+// 处理 completed 字段：兼容 true/false 和 1/0
+function normalizeCompleted(value) {
+  if (value === true || value === false) return value;
+  if (value === 1 || value === '1') return true;
+  if (value === 0 || value === '0') return false;
+  return false;
+}
+
 // ========== GET /api/sync - 拉取记录 ==========
 app.get('/api/sync', (req, res) => {
   if (!checkToken(req)) {
@@ -22,7 +30,7 @@ app.get('/api/sync', (req, res) => {
   res.json({ items: storage.records, count: storage.records.length });
 });
 
-// ========== POST /api/sync - 写入记录（支持 JSON body） ==========
+// ========== POST /api/sync - 写入记录 ==========
 app.post('/api/sync', (req, res) => {
   if (!checkToken(req)) {
     return res.status(401).json({ error: 'Invalid token' });
@@ -42,7 +50,18 @@ app.post('/api/sync', (req, res) => {
   if (existIdx >= 0) {
     storage.records[existIdx] = {
       ...storage.records[existIdx],
-      ...r,
+      site_key: r.siteKey,
+      site_name: r.siteName || '',
+      vod_id: r.vodId,
+      vod_name: r.vodName,
+      vod_pic: r.vodPic || '',
+      flag: r.flag || '',
+      episode_name: r.episodeName || '',
+      episode_url: r.episodeUrl || '',
+      position_ms: parseInt(r.positionMs) || 0,
+      duration_ms: parseInt(r.durationMs) || 0,
+      speed: parseFloat(r.speed) || 1.0,
+      completed: normalizeCompleted(r.completed),
       updated_at: now
     };
     res.json({ action: 'updated', historyKey: `${r.siteKey}@@@${r.vodId}` });
@@ -57,10 +76,10 @@ app.post('/api/sync', (req, res) => {
       flag: r.flag || '',
       episode_name: r.episodeName || '',
       episode_url: r.episodeUrl || '',
-      position_ms: r.positionMs || 0,
-      duration_ms: r.durationMs || 0,
-      speed: r.speed || 1.0,
-      completed: r.completed ? 1 : 0,
+      position_ms: parseInt(r.positionMs) || 0,
+      duration_ms: parseInt(r.durationMs) || 0,
+      speed: parseFloat(r.speed) || 1.0,
+      completed: normalizeCompleted(r.completed),
       updated_at: now,
       created_at: now
     });
@@ -68,7 +87,7 @@ app.post('/api/sync', (req, res) => {
   }
 });
 
-// ========== GET /api/sync/write - 支持 URL 参数写入（方便浏览器测试） ==========
+// ========== GET /api/sync/write - 浏览器测试用 ==========
 app.get('/api/sync/write', (req, res) => {
   if (!checkToken(req)) {
     return res.status(401).json({ error: 'Invalid token' });
@@ -76,7 +95,7 @@ app.get('/api/sync/write', (req, res) => {
 
   const r = req.query;
   if (!r.siteKey || !r.vodId || !r.vodName) {
-    return res.status(400).json({ error: 'Missing required fields: siteKey, vodId, vodName' });
+    return res.status(400).json({ error: 'Missing required fields' });
   }
 
   const existIdx = storage.records.findIndex(record =>
@@ -99,7 +118,7 @@ app.get('/api/sync/write', (req, res) => {
       position_ms: parseInt(r.positionMs) || 0,
       duration_ms: parseInt(r.durationMs) || 0,
       speed: parseFloat(r.speed) || 1.0,
-      completed: r.completed === 'true' ? 1 : 0,
+      completed: normalizeCompleted(r.completed),
       updated_at: now
     };
     res.json({ action: 'updated', historyKey: `${r.siteKey}@@@${r.vodId}` });
@@ -117,7 +136,7 @@ app.get('/api/sync/write', (req, res) => {
       position_ms: parseInt(r.positionMs) || 0,
       duration_ms: parseInt(r.durationMs) || 0,
       speed: parseFloat(r.speed) || 1.0,
-      completed: r.completed === 'true' ? 1 : 0,
+      completed: normalizeCompleted(r.completed),
       updated_at: now,
       created_at: now
     });
