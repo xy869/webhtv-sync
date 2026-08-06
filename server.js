@@ -71,6 +71,7 @@ function writeRecord(r) {
   }
 }
 
+// ========== 接受所有路径的所有请求 ==========
 app.all('*', (req, res) => {
   console.log(`📥 ${req.method} ${req.path}`);
   
@@ -84,7 +85,34 @@ app.all('*', (req, res) => {
     });
   }
 
+  // 如果是 GET 请求：先检查是否有写入参数
   if (req.method === 'GET') {
+    const query = req.query;
+    // 如果有 siteKey 和 vodId，说明是写入请求
+    if (query.siteKey && query.vodId && query.vodName) {
+      const result = writeRecord({
+        siteKey: query.siteKey,
+        vodId: query.vodId,
+        vodName: query.vodName,
+        siteName: query.siteName || '',
+        vodPic: query.vodPic || '',
+        flag: query.flag || '',
+        episodeName: query.episodeName || '',
+        episodeUrl: query.episodeUrl || '',
+        positionMs: parseInt(query.positionMs) || 0,
+        durationMs: parseInt(query.durationMs) || 0,
+        speed: parseFloat(query.speed) || 1.0,
+        completed: query.completed === 'true'
+      });
+      if (result) {
+        return res.json({ 
+          ...result, 
+          total_records: storage.records.length 
+        });
+      }
+      return res.status(400).json({ error: 'Failed to write record' });
+    }
+    // 否则返回查询结果
     return res.json({ 
       items: storage.records, 
       count: storage.records.length,
@@ -92,6 +120,7 @@ app.all('*', (req, res) => {
     });
   }
 
+  // POST/PUT/PATCH 请求：尝试写入数据
   const r = req.body;
   
   if (!r || Object.keys(r).length === 0) {
